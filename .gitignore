@@ -15,6 +15,9 @@ pm3gui/pm3client/.proxmark3/
 pm3gui/pm3client/tmp/
 **/.proxmark3/
 
+# The managed dump folder — everything in here is personal card data
+/dumps/
+
 # Card dumps / keys written at runtime (personal data — never commit)
 **/hf-mf-*.bin
 **/hf-mf-*.json

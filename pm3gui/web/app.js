@@ -141,6 +141,7 @@ async function loadPorts() {
   $("#cfgClientDetected").textContent = data.client_path
     ? "✓ " + shortenPath(data.client_path)
     : "(not auto-found)";
+  $("#cfgDumpDetected").textContent = data.dump_dir ? "✓ " + shortenPath(data.dump_dir) : "";
   $("#cfgRuntimeDetected").textContent = data.runtime_dir
     ? "✓ " + shortenPath(data.runtime_dir)
     : (data.is_windows ? "(not auto-found)" : "");
@@ -237,6 +238,7 @@ function wireSettings() {
   $("#cfgSave").addEventListener("click", () => {
     localStorage.setItem("pm3.clientPath", $("#cfgClientPath").value.trim());
     localStorage.setItem("pm3.runtimeDir", $("#cfgRuntimeDir").value.trim());
+    localStorage.setItem("pm3.dumpDir", $("#cfgDumpDir").value.trim());
     panel.classList.add("hidden");
     appendConsole("[=] Client settings saved", "sys");
   });
@@ -249,12 +251,14 @@ function wireSettings() {
   // restore saved values
   $("#cfgClientPath").value = localStorage.getItem("pm3.clientPath") || "";
   $("#cfgRuntimeDir").value = localStorage.getItem("pm3.runtimeDir") || "";
+  $("#cfgDumpDir").value = localStorage.getItem("pm3.dumpDir") || "";
 }
 
 async function connect() {
   const port = $("#portSel").value;
   const clientPath = ($("#cfgClientPath").value || "").trim();
   const runtimeDir = ($("#cfgRuntimeDir").value || "").trim();
+  const dumpDir = ($("#cfgDumpDir").value || "").trim();
   const hasClient = state.clientFound || clientPath.length > 0;
   const demo = port === "__demo__" || !hasClient;
   document.body.classList.add("connecting");
@@ -265,6 +269,7 @@ async function connect() {
       demo,
       client_path: clientPath || undefined,
       runtime_dir: runtimeDir || undefined,
+      dump_dir: dumpDir || undefined,
     });
     if (r.error) throw new Error(r.error);
     applyStatus(r.status);
@@ -1075,6 +1080,11 @@ function writeFob(fob, card) {
 const HFREG = window.HF_REGISTRY || [];
 const hfById = (id) => HFREG.find((r) => r.id === id);
 
+/* Dump files are referred to by BARE NAME, never an absolute path: the client
+ * resolves them against its save path (which we pin on connect), and a bare
+ * name keeps saved slots + exported libraries portable between machines. */
+const dumpName = (b) => String(b || "").replace(/^.*[\\/]/, "");
+
 function grab(text, re) {
   if (!re) return null;
   const m = stripAnsi(text).match(re);
@@ -1170,7 +1180,7 @@ function hfReadDump() {
               const dtext = dl.join("\n");
               const file = grab(dtext, /to (?:binary|json) file [`']?([^`'\s]+)[`']?/i);
               const base = file
-                ? file.replace(/\.(bin|json|eml)$/i, "")
+                ? dumpName(file.replace(/\.(bin|json|eml)$/i, ""))
                 : uid
                 ? `${spec.prefix}${uid.replace(/\s/g, "")}-dump`
                 : null;
@@ -1271,7 +1281,7 @@ async function uscuidClone(card, cardEl) {
   if (state.uscuidBusy) return appendConsole("[!] A GDM clone is already running.", "sys");
   state.uscuidBusy = true;
   const setV = (v) => renderVerify(cardEl.querySelector(".fob-verify"), v);
-  const params = { dump_base: card.dumpbase, target_uid: card.uid };
+  const params = { dump_base: dumpName(card.dumpbase), target_uid: card.uid };
   try {
     // Phase 1 — read-only pre-flight checks (writes nothing)
     appendConsole("[=] GDM / USCUID: running pre-flight checks…", "sys");
@@ -1336,19 +1346,20 @@ async function writeHf(c, cardEl) {
       (/4K/i.test(c.size || "") ? "--4k" : "--1k");
     const gflag = flag; // gload / cload support --1k+
     const rflag = flag.replace("+", ""); // restore has no --1k+
-    const kf = c.dumpbase.replace("-dump", "-key");
+    const dn = dumpName(c.dumpbase);          // stale absolute paths still work
+    const kf = dn.replace("-dump", "-key");
     const uid = (c.uid || "").replace(/\s/g, "");
-    const restore = `hf mf restore ${rflag} -f ${c.dumpbase} -k ${kf} --force`;
+    const restore = `hf mf restore ${rflag} -f ${dn} -k ${kf} --force`;
     cmds =
-      c.magic === "gen4" ? [`hf mf gload ${gflag} -f ${c.dumpbase}`]
+      c.magic === "gen4" ? [`hf mf gload ${gflag} -f ${dn}`]
       : c.magic === "gen3" ? [restore, `hf mf gen3uid --uid ${uid}`]
       : c.magic === "gen2" ? [restore]
-      : [`hf mf cload ${gflag} -f ${c.dumpbase}`]; // gen1a  (gdm handled by uscuidClone above)
+      : [`hf mf cload ${gflag} -f ${dn}`]; // gen1a  (gdm handled by uscuidClone above)
   } else {
     // UL/NTAG + iCLASS: use the selected write profile (magic flags etc.)
     const profs = (window.WRITE_PROFILES || {})[c.id] || [];
     const prof = profs.find((p) => p.id === c.magic) || profs.find((p) => p.def);
-    cmds = [(prof ? prof.cmd : spec.write).replace("{dump}", c.dumpbase)];
+    cmds = [(prof ? prof.cmd : spec.write).replace("{dump}", dumpName(c.dumpbase))];
   }
   if (!confirm(`Write ${c.label} (${c.typeName}) to the MAGIC / writable card on the antenna?\n\n${cmds.join("\n")}\n\nA normal blank won't work — the target must be a magic / writable card.`))
     return;
@@ -1409,7 +1420,7 @@ async function deepVerify(item, cardEl) {
   if (item.id !== "mfc") return appendConsole("[!] Deep verify is for MIFARE Classic targets.", "sys");
   appendConsole("[=] Deep verify — reading the target back to compare every block…", "sys");
   try {
-    const res = await postJSON("/api/op", { op: "deep-verify", params: { dump_base: item.dumpbase } });
+    const res = await postJSON("/api/op", { op: "deep-verify", params: { dump_base: dumpName(item.dumpbase) } });
     const R = res.result || {};
     const vEl = cardEl && cardEl.querySelector(".fob-verify");
     if (vEl)

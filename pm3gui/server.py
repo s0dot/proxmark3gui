@@ -49,6 +49,7 @@ class AppState:
         self.port = None
         self.client_path = None
         self.runtime_dir = None
+        self.dump_dir = None
         self.cmd_seq = 0
         self.busy = False
         # cmd_seqs dispatched but not yet completed (FIFO — the client processes
@@ -74,10 +75,12 @@ class AppState:
                 "port": self.port,
                 "busy": self.busy,
                 "client_path": self.client_path,
+                "dump_dir": self.dump_dir,
             }
 
     # client lifecycle --------------------------------------------------- #
-    def connect(self, port, client_path=None, runtime_dir=None, demo=False, baud=None):
+    def connect(self, port, client_path=None, runtime_dir=None, demo=False, baud=None,
+                dump_dir=None):
         with self.cv:
             if self.connected:
                 raise RuntimeError("already connected")
@@ -114,12 +117,21 @@ class AppState:
             self.port = shown_port
             self.client_path = cpath
             self.runtime_dir = rt
+            self.dump_dir = ensure_dump_dir(dump_dir)
             self.busy = False
         self.add_event("status", **self.snapshot())
         self.add_event("output", text=f"[+] Connected ({mode.upper()} mode) on {shown_port}",
                        stream="sys")
         if mode == "live" and rt:
             self.add_event("output", text=f"[=] runtime DLLs from: {rt}", stream="sys")
+        if self.dump_dir and mode == "live":
+            # Pin the client's save path every session. The client otherwise
+            # uses whatever absolute path is baked into its preferences.json,
+            # which is wrong on any machine but the one that wrote it.
+            client.send("prefs set savepaths --dump {} -c".format(
+                self.dump_dir.replace("\\", "/")))
+            self.add_event("output", text=f"[=] dumps will be saved to: {self.dump_dir}",
+                           stream="sys")
         return self.snapshot()
 
     def disconnect(self):
@@ -272,6 +284,33 @@ STATE = AppState()
 # --------------------------------------------------------------------------- #
 # Dump-file access (shared by /api/filesize and the ops layer)
 # --------------------------------------------------------------------------- #
+def default_dump_dir():
+    """Where dumps go by default: <repo>/dumps, next to the app so it travels
+    with it. Deliberately NOT inside pm3client/ -- that folder gets copied
+    between machines and a stale absolute path in its preferences.json is
+    exactly what breaks dumping on a second PC."""
+    return os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dumps")
+
+
+def ensure_dump_dir(path=None):
+    """Create + verify the dump folder is writable. Falls back to the user's
+    home if the app lives somewhere read-only. Returns a path or None."""
+    for cand in ([path] if path else []) + [default_dump_dir(),
+                                            os.path.join(os.path.expanduser("~"), "pm3gui-dumps")]:
+        if not cand:
+            continue
+        try:
+            os.makedirs(cand, exist_ok=True)
+            probe = os.path.join(cand, ".pm3gui-write-test")
+            with open(probe, "w"):
+                pass
+            os.remove(probe)
+            return os.path.abspath(cand)
+        except OSError:
+            continue
+    return None
+
+
 def resolve_dump_path(base):
     """Full path to a dump .bin — `base` may be a full path or a bare dump name.
     Returns None on a bad/non-dump name (guards path traversal)."""
@@ -281,8 +320,10 @@ def resolve_dump_path(base):
     if not re.match(r"^(hf|lf)-[\w.-]+$", name):
         return None
     cands = [base + ".bin"]
+    if STATE.dump_dir:                      # the managed dump folder first
+        cands.append(os.path.join(STATE.dump_dir, name + ".bin"))
     cpath = STATE.client_path or pm3.find_client()
-    if cpath:
+    if cpath:                               # legacy: dumps written next to the client
         cands.append(os.path.join(os.path.dirname(cpath), name + ".bin"))
     for p in cands:
         try:
@@ -379,6 +420,7 @@ class Handler(BaseHTTPRequestHandler):
                     runtime_dir=body.get("runtime_dir") or None,
                     demo=bool(body.get("demo")),
                     baud=body.get("baud") or None,
+                    dump_dir=body.get("dump_dir") or None,
                 )
                 return self._json({"ok": True, "status": snap})
             if u.path == "/api/disconnect":
@@ -427,6 +469,7 @@ class Handler(BaseHTTPRequestHandler):
             "clients": pm3.discover_clients(),
             "runtime_dir": rt,
             "is_windows": sys.platform.startswith("win"),
+            "dump_dir": STATE.dump_dir or ensure_dump_dir(),
             "chameleon_available": cham is not None,
             "chameleon_path": cham,
         }

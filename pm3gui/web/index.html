@@ -36,6 +36,10 @@
         <input id="cfgClientPath" class="cfg-in" spellcheck="false" placeholder="…or type a full path to proxmark3.exe">
         <label class="cfg-l">Runtime folder &mdash; MinGW/Qt DLLs <span class="cfg-hint" id="cfgRuntimeDetected"></span></label>
         <input id="cfgRuntimeDir" class="cfg-in" spellcheck="false" placeholder="e.g. D:\ProxSpace\msys2\mingw64\bin">
+        <label class="cfg-l">Dump folder &mdash; where card dumps are saved <span class="cfg-hint" id="cfgDumpDetected"></span></label>
+        <input id="cfgDumpDir" class="cfg-in" spellcheck="false" placeholder="default: &lt;app folder&gt;\dumps">
+        <p class="cfg-note">Dumps are saved here, and this folder is re-applied to the client on every connect &mdash;
+          so a stale path copied from another PC can&rsquo;t hijack it. Leave blank for the default.</p>
         <p class="cfg-note">A ProxSpace-built <code>proxmark3.exe</code> needs its <code>mingw64\bin</code> folder
           (Qt5Core.dll, libwinpthread-1.dll&hellip;). Set this if Connect fails with missing-DLL errors.</p>
         <div class="cfg-actions">
