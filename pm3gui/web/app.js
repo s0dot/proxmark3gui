@@ -9,10 +9,9 @@ const state = {
   mode: "offline",
   busy: false,
   lastSeq: 0,
-  lastHadEvents: false,
   history: [],
   histIdx: -1,
-  capture: null, // {cmdSeq, lines:[], targetId, fill}
+  captures: {}, // cmd_seq -> {cmdSeq, lines:[], targetId, fill, onDone}
   clientFound: false,
   fobs: [],
   fobSeq: 0,
@@ -118,10 +117,10 @@ function wireNav() {
 /* ------------------------------------------------------------------ *
  *  Ports & connection
  * ------------------------------------------------------------------ */
-async function loadPorts() {
+async function loadPorts(force) {
   let data;
   try {
-    data = await (await fetch("/api/ports")).json();
+    data = await (await fetch("/api/ports" + (force ? "?force=1" : ""))).json();
   } catch (e) {
     return;
   }
@@ -193,7 +192,7 @@ async function loadPorts() {
 }
 
 function wireConnect() {
-  $("#refreshPorts").addEventListener("click", loadPorts);
+  $("#refreshPorts").addEventListener("click", () => loadPorts(true));
   $("#connectBtn").addEventListener("click", () => {
     state.connected ? disconnect() : connect();
   });
@@ -339,8 +338,7 @@ function schedulePoll(delay) {
   pollTimer = setTimeout(doPoll, delay);
 }
 function wakePoll() {
-  state.lastHadEvents = true; // bias next poll toward "active"
-  if (pollActive) pollQueued = true; // a poll is running; don't start a 2nd
+  if (pollActive) pollQueued = true; // a poll is in flight; it returns on the new event
   else schedulePoll(0);
 }
 async function doPoll() {
@@ -349,13 +347,15 @@ async function doPoll() {
     return;
   }
   pollActive = true;
-  const wait = state.busy || state.lastHadEvents ? 20 : 0;
+  // Long-poll: the server holds the request open and returns the instant an
+  // event is added (or after `wait` seconds). An idle session makes ~1 request
+  // per window instead of short-polling every second, yet stays instantly
+  // responsive because dispatching a command wakes the held request at once.
+  const wait = state.connected ? 25 : 0;
   try {
     const res = await fetch(`/api/output?since=${state.lastSeq}&wait=${wait}`);
     const data = await res.json();
-    const evs = data.events || [];
-    state.lastHadEvents = evs.length > 0;
-    evs.forEach(handleEvent);
+    (data.events || []).forEach(handleEvent);
     if (typeof data.last === "number") state.lastSeq = data.last;
     if (data.status) applyStatus(data.status);
   } catch (e) {
@@ -364,25 +364,25 @@ async function doPoll() {
     return;
   }
   pollActive = false;
+  pollQueued = false;
   if (!state.connected) {
     clearTimeout(pollTimer); // idle on disconnect so the page can settle
     pollTimer = null;
-  } else if (pollQueued) {
-    pollQueued = false;
-    schedulePoll(0);
   } else {
-    schedulePoll(state.busy || state.lastHadEvents ? 0 : 1200);
+    schedulePoll(0); // re-open the long-poll immediately
   }
 }
 
 function handleEvent(ev) {
   if (ev.kind === "output") {
     appendConsole(ev.text, ev.stream || "");
-    if (state.capture) state.capture.lines.push(ev.text);
+    const cap = state.captures[ev.cmd_seq]; // device lines carry their cmd_seq
+    if (cap) cap.lines.push(ev.text);
   } else if (ev.kind === "done") {
-    if (state.capture && ev.cmd_seq === state.capture.cmdSeq) {
-      finishCapture(state.capture);
-      state.capture = null;
+    const cap = state.captures[ev.cmd_seq];
+    if (cap) {
+      delete state.captures[ev.cmd_seq];
+      finishCapture(cap);
     }
   } else if (ev.kind === "status") {
     applyStatus(ev);
@@ -557,8 +557,10 @@ async function runCmd(cmd, opts = {}) {
   try {
     const r = await postJSON("/api/command", { cmd });
     if (r.error) throw new Error(r.error);
-    if (opts.capture || opts.onDone) {
-      state.capture = {
+    if ((opts.capture || opts.onDone) && r.cmd_seq != null) {
+      // Keyed by cmd_seq so concurrent/guided flows never clobber each other's
+      // pending capture (which previously left a flow hung on a lost onDone).
+      state.captures[r.cmd_seq] = {
         cmdSeq: r.cmd_seq,
         lines: [],
         targetId: opts.capture,
@@ -1176,7 +1178,7 @@ function hfReadDump() {
             "sys"
           );
           runCmd(dumpCmd, {
-            onDone: (dl) => {
+            onDone: async (dl) => {
               const dtext = dl.join("\n");
               const file = grab(dtext, /to (?:binary|json) file [`']?([^`'\s]+)[`']?/i);
               const base = file
@@ -1184,9 +1186,13 @@ function hfReadDump() {
                 : uid
                 ? `${spec.prefix}${uid.replace(/\s/g, "")}-dump`
                 : null;
-              if (!base)
+              // In LIVE mode only save a slot if the dump file actually exists —
+              // otherwise a failed read (no keys / read-protected) would save a
+              // slot pointing at a missing file and fail later on "write".
+              // (Demo writes no real file, so don't gate the demo on it.)
+              if (!base || (state.mode === "live" && !(await dumpBytes(base))))
                 return appendConsole(
-                  `[!] ${spec.name} produced no dump file (keys not found / read-protected?).`,
+                  `[!] ${spec.name} produced no dump file (keys not found / read-protected?). Not saved.`,
                   "sys"
                 );
               addHfCard(spec, { uid, size, dumpbase: base });

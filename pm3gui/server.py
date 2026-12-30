@@ -352,6 +352,43 @@ class _OpIO:
 
 
 # --------------------------------------------------------------------------- #
+# Cached client/runtime discovery
+#
+# find_client / discover_clients / find_runtime_dir / find_chameleon_gui all
+# walk the filesystem (Downloads, Desktop, Documents, drives C-G, ProxSpace
+# trees). That's fine once, but /api/ports runs on every page load and every
+# "refresh", so without a cache each click re-walks the disk. These results are
+# effectively static for a session (you don't install a client mid-use), so a
+# short TTL makes refreshes instant while still noticing a newly-added client
+# within a few seconds. The live serial-port list is NOT cached here -- it has
+# its own 2s cache in ports.py -- so plugging in a device still shows up on ⟳.
+# --------------------------------------------------------------------------- #
+_DISCO = {"ts": 0.0, "data": None}
+_DISCO_TTL = 20.0
+
+
+def discovery(force=False):
+    now = time.time()
+    cached = _DISCO["data"]
+    if not force and cached is not None and (now - _DISCO["ts"]) < _DISCO_TTL:
+        return cached
+    found = pm3.find_client()
+    cham = pm3.find_chameleon_gui()
+    data = {
+        "client_found": found is not None,
+        "client_path": found,
+        "clients": pm3.discover_clients(),
+        "runtime_dir": pm3.find_runtime_dir(found) if found else None,
+        "is_windows": sys.platform.startswith("win"),
+        "chameleon_available": cham is not None,
+        "chameleon_path": cham,
+    }
+    _DISCO["data"] = data
+    _DISCO["ts"] = now
+    return data
+
+
+# --------------------------------------------------------------------------- #
 # HTTP handler
 # --------------------------------------------------------------------------- #
 class Handler(BaseHTTPRequestHandler):
@@ -398,7 +435,7 @@ class Handler(BaseHTTPRequestHandler):
         path, qs = u.path, parse_qs(u.query)
         try:
             if path == "/api/ports":
-                return self._json(self._ports_payload())
+                return self._json(self._ports_payload(force=qs.get("force", ["0"])[0] == "1"))
             if path == "/api/status":
                 return self._json(STATE.snapshot())
             if path == "/api/filesize":
@@ -458,21 +495,11 @@ class Handler(BaseHTTPRequestHandler):
         except OSError:
             return 0
 
-    def _ports_payload(self):
-        found = pm3.find_client()
-        rt = pm3.find_runtime_dir(found) if found else None
-        cham = pm3.find_chameleon_gui()
-        return {
-            "ports": ports_mod.list_ports(),
-            "client_found": found is not None,
-            "client_path": found,
-            "clients": pm3.discover_clients(),
-            "runtime_dir": rt,
-            "is_windows": sys.platform.startswith("win"),
-            "dump_dir": STATE.dump_dir or ensure_dump_dir(),
-            "chameleon_available": cham is not None,
-            "chameleon_path": cham,
-        }
+    def _ports_payload(self, force=False):
+        payload = dict(discovery(force=force))          # cached filesystem scan
+        payload["ports"] = ports_mod.list_ports()       # live (2s cache in ports.py)
+        payload["dump_dir"] = STATE.dump_dir or ensure_dump_dir()
+        return payload
 
     def _handle_output(self, qs):
         try:

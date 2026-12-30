@@ -91,6 +91,9 @@ def _wmi_serialports():
         proc = subprocess.run(
             ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", ps],
             capture_output=True, text=True, timeout=6,
+            # CREATE_NO_WINDOW: never flash a console window (matters under the
+            # pinned pythonw launcher, which has no console of its own).
+            creationflags=0x08000000 if sys.platform.startswith("win") else 0,
         )
     except (OSError, subprocess.TimeoutExpired):
         return []
