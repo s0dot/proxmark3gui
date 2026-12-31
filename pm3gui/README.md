@@ -87,6 +87,14 @@ Open the **gear icon** in the top bar to pick which `proxmark3.exe` to drive:
 * **Console** — full command line with history (↑/↓), ANSI colours, autoscroll. Type *any*
   pm3 command here — the panels are just shortcuts.
 
+## Working on just the UI?
+
+If you're contributing **design / layout / front-end** work, you only ever touch
+`pm3gui/web/` — the UI talks to the backend over a small, stable HTTP API and you
+don't need to read or run any Python beyond `python pm3gui/server.py` in demo
+mode. See **[`web/FRONTEND.md`](web/FRONTEND.md)** for the files, the run steps,
+the conventions `app.js` relies on, and the full API reference.
+
 ## How it talks to the client
 
 ```
