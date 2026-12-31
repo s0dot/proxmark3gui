@@ -137,6 +137,10 @@ body.connecting .dot{background:var(--yellow);box-shadow:0 0 10px var(--yellow);
   width:3px;height:18px;border-radius:0 3px 3px 0;background:var(--accent);box-shadow:var(--glow);
 }
 .nav-item.active .ni{opacity:1;color:var(--accent)}
+.nav-tag{margin-left:auto;font-size:9px;font-weight:700;letter-spacing:.5px;color:var(--faint);
+  border:1px solid var(--border-2);border-radius:5px;padding:1px 5px;line-height:1.4}
+.nav-item.active .nav-tag{color:var(--accent);border-color:var(--accent)}
+.sb-section:first-of-type{margin-top:6px}
 .sb-spacer{flex:1;min-height:8px}
 .sb-section{font-size:10px;text-transform:uppercase;letter-spacing:1.2px;color:var(--faint);padding:4px 12px 6px}
 .launch-btn{

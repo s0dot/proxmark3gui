@@ -53,9 +53,11 @@
   <nav class="sidebar">
     <button class="nav-item active" data-panel="dashboard"><span class="ni">&#9678;</span> Dashboard</button>
     <button class="nav-item" data-panel="guide"><span class="ni">&#128214;</span> Guide</button>
+    <div class="sb-section">Copy &amp; identify</div>
     <button class="nav-item" data-panel="identify"><span class="ni">&#9906;</span> Identify</button>
-    <button class="nav-item" data-panel="copy"><span class="ni">&#11014;</span> Copy Fob</button>
-    <button class="nav-item" data-panel="hfcopy"><span class="ni">&#128179;</span> HF Copy</button>
+    <button class="nav-item" data-panel="copy"><span class="ni">&#11014;</span> Copy Fob <span class="nav-tag">LF</span></button>
+    <button class="nav-item" data-panel="hfcopy"><span class="ni">&#128179;</span> Copy Card <span class="nav-tag">HF</span></button>
+    <div class="sb-section">Advanced</div>
     <button class="nav-item" data-panel="lfclone"><span class="ni">&#128225;</span> LF Write</button>
     <button class="nav-item" data-panel="hfdump"><span class="ni">&#128179;</span> HF Dump</button>
     <button class="nav-item" data-panel="hfwrite"><span class="ni">&#9999;</span> HF Write</button>
@@ -73,21 +75,40 @@
     <section id="panel-dashboard" class="panel active">
       <div class="hero">
         <div>
-          <h1>Identify a tag</h1>
-          <p>Place a card on the antenna and run an automated LF + HF scan.</p>
+          <h1>Proxmark3 GUI</h1>
+          <p>Pick your device's COM port up top and hit <b>Connect</b> — or choose
+            <b>Demo</b> to look around with no hardware. New here? Start with the Guide.</p>
         </div>
-        <button class="btn btn-primary btn-lg cmd-btn" data-cmd="auto" data-capture="dashResult">
-          &#9889; Auto&nbsp;detect
-        </button>
+        <button class="btn btn-primary btn-lg" data-goto="guide">&#128214; Open the Guide</button>
       </div>
-
-      <div id="dashResult" class="result-box hidden"></div>
 
       <div class="stat-row">
         <div class="stat"><div class="num" id="statFobs">0</div><div class="lbl">LF fobs saved</div></div>
         <div class="stat"><div class="num" id="statCards">0</div><div class="lbl">HF cards saved</div></div>
         <div class="stat"><div class="num" id="statMode">offline</div><div class="lbl">Connection</div></div>
       </div>
+
+      <h2 class="section-title">What do you want to do?</h2>
+      <div class="card-grid">
+        <button class="action-card" data-goto="identify">
+          <span class="ac-ic">&#9906;</span><span class="ac-t">Identify a card</span>
+          <span class="ac-s">What is this tag?</span>
+        </button>
+        <button class="action-card" data-goto="copy">
+          <span class="ac-ic">&#11014;</span><span class="ac-t">Copy a fob</span>
+          <span class="ac-s">125&nbsp;kHz &middot; LF &rarr; T5577</span>
+        </button>
+        <button class="action-card" data-goto="hfcopy">
+          <span class="ac-ic">&#128179;</span><span class="ac-t">Copy a card</span>
+          <span class="ac-s">13.56&nbsp;MHz &middot; HF &rarr; magic</span>
+        </button>
+        <button class="action-card cmd-btn" data-cmd="auto" data-capture="dashResult">
+          <span class="ac-ic">&#9889;</span><span class="ac-t">Quick auto-detect</span>
+          <span class="ac-s">scan LF + HF now</span>
+        </button>
+      </div>
+
+      <div id="dashResult" class="result-box hidden"></div>
 
       <h2 class="section-title">Hardware</h2>
       <div class="card-grid">
@@ -114,6 +135,15 @@
     <section id="panel-guide" class="panel">
       <h1>Guide</h1>
       <p class="lead">How to use this tool, step by step. New here? Start at the top.</p>
+
+      <div class="step" style="border-color:var(--accent)">
+        <div class="step-h"><span class="step-n">&#9889;</span> Quick start</div>
+        <ol class="guide-list">
+          <li>Top bar: pick your <b>COM port</b> (or <b>Demo device</b>) &rarr; <b>Connect</b>.</li>
+          <li>Left sidebar: choose a task &mdash; <b>Identify</b>, <b>Copy Fob</b> (LF), or <b>Copy Card</b> (HF).</li>
+          <li>Follow the on-screen buttons. The <b>Console</b> at the bottom shows exactly what runs.</li>
+        </ol>
+      </div>
 
       <div class="step">
         <div class="step-h"><span class="step-n">1</span> Connect your Proxmark3</div>
@@ -159,7 +189,7 @@
         <div class="hint-line">&#128273; Choosing <b>Gen4 GDM / USCUID</b> runs a guided, safety-checked clone
           (for the tricky 7-byte cards). It reads &amp; verifies the card's config first and only writes if
           every check passes.</div>
-        <div class="btn-row"><button class="btn" data-goto="hfcopy">Go to HF Copy &rarr;</button></div>
+        <div class="btn-row"><button class="btn" data-goto="hfcopy">Go to Copy Card &rarr;</button></div>
       </div>
 
       <div class="step">
@@ -173,7 +203,7 @@
           <li><b>Gen4 GTU</b> has no wipe command — load a blank dump over it instead.</li>
         </ul>
         <div class="hint-line">&#9888; Wiping erases the card's data and cannot be undone.</div>
-        <div class="btn-row"><button class="btn" data-goto="hfcopy">Go to HF Copy &rarr;</button></div>
+        <div class="btn-row"><button class="btn" data-goto="hfcopy">Go to Copy Card &rarr;</button></div>
       </div>
 
       <div class="step">
