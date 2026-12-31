@@ -21,8 +21,10 @@
         <button id="refreshPorts" class="icon-btn" title="Refresh ports">&#x21bb;</button>
       </div>
       <button id="connectBtn" class="btn btn-primary">Connect</button>
-      <button id="themeBtn" class="icon-btn" title="Toggle light / dark theme">&#9790;</button>
-      <button id="settingsBtn" class="icon-btn" title="Client settings">&#9881;</button>
+      <span class="conn-tools">
+        <button id="themeBtn" class="icon-btn" title="Toggle light / dark theme" aria-label="Toggle light or dark theme">&#9790;</button>
+        <button id="settingsBtn" class="icon-btn" title="Client settings" aria-label="Client settings">&#9881;</button>
+      </span>
       <div class="status">
         <span id="statusDot" class="dot"></span>
         <span id="statusText">Disconnected</span>
@@ -255,9 +257,15 @@
 
     <!-- COPY FOB -------------------------------------------------------- -->
     <section id="panel-copy" class="panel">
-      <h1>Copy Fob</h1>
+      <h1>Copy Fob <span class="h1-tag">LF</span></h1>
       <p class="lead">Read a fob to save it to a slot, then write any saved fob onto a blank
         T5577 — no typing. Supports every Iceman LF card type.</p>
+
+      <ol class="stepper" id="fobSteps">
+        <li class="s-step" data-step="1"><span class="s-dot">1</span><span class="s-lbl">Read a fob</span></li>
+        <li class="s-step" data-step="2"><span class="s-dot">2</span><span class="s-lbl">Pick a saved slot</span></li>
+        <li class="s-step" data-step="3"><span class="s-dot">3</span><span class="s-lbl">Write &amp; verify</span></li>
+      </ol>
 
       <div class="copy-bar">
         <button id="readFobBtn" class="btn btn-primary btn-lg">&#11015; Read fob</button>
@@ -271,7 +279,9 @@
       </div>
 
       <div id="fobEmpty" class="fob-empty">
-        No fobs saved yet — put a fob on the antenna and hit <b>Read fob</b>.
+        <div class="empty-ic">&#128225;</div>
+        <div class="empty-t">No fobs saved yet</div>
+        <div class="empty-s">Put a fob on the antenna and hit <b>Read fob</b> &mdash; it&rsquo;ll be saved to a slot here, ready to write onto a blank T5577.</div>
       </div>
       <div id="fobList" class="fob-list"></div>
 
@@ -281,9 +291,15 @@
 
     <!-- HF COPY --------------------------------------------------------- -->
     <section id="panel-hfcopy" class="panel">
-      <h1>HF Copy</h1>
+      <h1>Copy Card <span class="h1-tag">HF</span></h1>
       <p class="lead">Dump a 13.56&nbsp;MHz card to a slot, then restore it onto a
         <b>magic / writable</b> card. MIFARE Classic &middot; Ultralight/NTAG &middot; iCLASS.</p>
+
+      <ol class="stepper" id="hfSteps">
+        <li class="s-step" data-step="1"><span class="s-dot">1</span><span class="s-lbl">Read &amp; dump a card</span></li>
+        <li class="s-step" data-step="2"><span class="s-dot">2</span><span class="s-lbl">Pick a slot &amp; target</span></li>
+        <li class="s-step" data-step="3"><span class="s-dot">3</span><span class="s-lbl">Write &amp; verify</span></li>
+      </ol>
 
       <div class="copy-bar">
         <button id="readHfBtn" class="btn btn-primary btn-lg">&#11015; Read &amp; dump</button>
@@ -308,7 +324,11 @@
         so plain restore can't set them). It reads &amp; verifies the config first and only writes if every
         check passes.</div>
 
-      <div id="hfEmpty" class="fob-empty">No cards dumped yet — put a card on the antenna and hit <b>Read &amp; dump</b>.</div>
+      <div id="hfEmpty" class="fob-empty">
+        <div class="empty-ic">&#128179;</div>
+        <div class="empty-t">No cards dumped yet</div>
+        <div class="empty-s">Put a card on the antenna and hit <b>Read &amp; dump</b> &mdash; the dump is saved to a slot here, ready to restore onto a magic card.</div>
+      </div>
       <div id="hfList" class="fob-list"></div>
     </section>
 

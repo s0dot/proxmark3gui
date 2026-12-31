@@ -144,6 +144,8 @@ async function loadPorts(force) {
   $("#cfgRuntimeDetected").textContent = data.runtime_dir
     ? "✓ " + shortenPath(data.runtime_dir)
     : (data.is_windows ? "(not auto-found)" : "");
+  $("#cfgClientDetected").classList.toggle("miss", !data.client_path);
+  $("#cfgRuntimeDetected").classList.toggle("miss", !data.runtime_dir);
 
   // populate the discovered-clients dropdown
   const csel = $("#cfgClientSelect");
@@ -875,6 +877,7 @@ function renderVerify(target, v) {
     `</div></div>`;
   el.scrollIntoView({ block: "nearest" });
   toast(m.head + (v.label ? " — " + v.label : ""), v.status === "ok" ? "ok" : v.status === "mismatch" ? "err" : "warn");
+  state._fobWriting = false; state._hfWriting = false; refreshSteps();
 }
 
 /* ------------------------------------------------------------------ *
@@ -993,6 +996,7 @@ function wireCopy() {
 }
 
 function captureRead() {
+  state._fobWriting = false;
   if (!state.connected) return appendConsole("[!] Connect first.", "sys");
   if (!REG.length) return appendConsole("[!] Card registry not loaded.", "sys");
   appendConsole("[=] Reading fob (lf search)…", "sys");
@@ -1030,10 +1034,25 @@ function addFob(spec, fields, rawText) {
   appendConsole(`[+] Saved FOB${state.fobSeq}: ${spec.name} — ${fobSummary(spec, fields)}`, "sys");
 }
 
+function setFlowStep(id, cur) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.querySelectorAll(".s-step").forEach((s) => {
+    const n = +s.dataset.step;
+    s.classList.toggle("is-current", n === cur);
+    s.classList.toggle("is-done", n < cur);
+  });
+}
+function refreshSteps() {
+  setFlowStep("fobSteps", state._fobWriting ? 3 : state.fobs.length ? 2 : 1);
+  setFlowStep("hfSteps", state._hfWriting ? 3 : state.hfCards.length ? 2 : 1);
+}
+
 function renderFobs() {
   const list = $("#fobList");
   if (!list) return;
   $("#fobEmpty").classList.toggle("hidden", state.fobs.length > 0);
+  refreshSteps();
   list.innerHTML = state.fobs
     .map((fob) => {
       const spec = regById(fob.typeId) || { fields: [], clone: "" };
@@ -1064,6 +1083,7 @@ function writeFob(fob, card) {
   if (!spec) return;
   const cmd = buildClone(spec, fob.fields, fob.extra);
   if (!confirm(`Write ${fob.label} (${spec.name}) to the blank T5577 on the antenna?\n\n${cmd}`)) return;
+  state._fobWriting = true; refreshSteps();
   writeVerify({
     writeCmd: cmd,
     readCmd: spec.readCmd,
@@ -1157,6 +1177,7 @@ function mfExtraKeys() {
 }
 
 function hfReadDump() {
+  state._hfWriting = false;
   if (!state.connected) return appendConsole("[!] Connect first.", "sys");
   if (!HFREG.length) return appendConsole("[!] HF registry not loaded.", "sys");
   appendConsole("[=] Reading HF card (hf search)…", "sys");
@@ -1229,6 +1250,7 @@ function renderHf() {
   const list = $("#hfList");
   if (!list) return;
   $("#hfEmpty").classList.toggle("hidden", state.hfCards.length > 0);
+  refreshSteps();
   list.innerHTML = state.hfCards
     .map((c) => {
       const idlbl = c.csn ? "CSN" : "UID";
@@ -1341,7 +1363,7 @@ async function writeHf(c, cardEl) {
   if (!c) return;
   if (!state.connected) return appendConsole("[!] Connect first.", "sys");
   // Gen4 GDM / USCUID needs the guided, safety-checked flow (hidden backdoor UID).
-  if (c.id === "mfc" && c.magic === "gdm") return uscuidClone(c, cardEl);
+  if (c.id === "mfc" && c.magic === "gdm") { state._hfWriting = true; refreshSteps(); return uscuidClone(c, cardEl); }
   const spec = hfById(c.id);
   let cmds;
   if (c.id === "mfc") {
@@ -1369,6 +1391,7 @@ async function writeHf(c, cardEl) {
   }
   if (!confirm(`Write ${c.label} (${c.typeName}) to the MAGIC / writable card on the antenna?\n\n${cmds.join("\n")}\n\nA normal blank won't work — the target must be a magic / writable card.`))
     return;
+  state._hfWriting = true; refreshSteps();
   runSeq(cmds, () => {
     appendConsole("[=] Verifying — reading the target card back…", "sys");
     runCmd(spec.identify, {

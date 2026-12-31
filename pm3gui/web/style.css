@@ -330,3 +330,41 @@ body.disconnected .fob-write{opacity:.5;pointer-events:none}
   body{grid-template-columns:1fr;grid-template-areas:"topbar" "content" "console"}
   .sidebar{display:none}
 }
+
+/* ============ UX polish: steppers · empty states · connect bar · settings ============ */
+
+/* flow stepper on the Copy Fob / HF Copy panels (pill style, wraps on narrow) */
+.stepper{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 20px;padding:0}
+.s-step{display:flex;align-items:center;gap:9px;padding:6px 15px 6px 6px;
+  border:1px solid var(--border-2);border-radius:999px;background:var(--panel);
+  color:var(--faint);font-size:13px;transition:var(--ease)}
+.s-dot{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;
+  background:var(--panel-2);border:1px solid var(--border-2);color:var(--dim);
+  font-weight:700;font-size:12px;position:relative;transition:var(--ease)}
+.s-step.is-current{color:var(--text);border-color:var(--accent);background:var(--panel-2)}
+.s-step.is-current .s-dot{border-color:transparent;color:#fff;
+  background:linear-gradient(145deg,var(--accent),var(--accent-d));box-shadow:0 2px 8px rgba(255,92,87,.3)}
+.s-step.is-done{color:var(--dim)}
+.s-step.is-done .s-dot{border-color:var(--green);color:transparent;background:rgba(86,210,155,.16)}
+.s-step.is-done .s-dot::after{content:"\2713";position:absolute;inset:0;display:grid;place-items:center;
+  color:var(--green);font-size:13px;font-weight:700}
+
+/* richer empty / first-run states for the saved lists */
+.fob-empty{font-style:normal;padding:34px 24px}
+.empty-ic{font-size:30px;line-height:1;margin-bottom:10px;opacity:.75}
+.empty-t{font-size:15px;font-weight:600;color:var(--text);margin-bottom:5px}
+.empty-s{font-size:13px;color:var(--dim);max-width:440px;margin:0 auto;line-height:1.55}
+
+/* connect bar: group the utility icons apart from the primary Connect action */
+.conn{gap:8px}
+.conn-tools{display:flex;align-items:center;gap:6px;padding-left:10px;border-left:1px solid var(--border-2)}
+.status{min-width:118px}
+
+/* settings popover: divider under the heading, tighter first field, muted "not found" hints */
+.settings-pop h3{border-bottom:1px solid var(--border-2);padding-bottom:9px;margin-bottom:2px}
+.cfg-l:first-of-type{margin-top:8px}
+.cfg-hint.miss{color:var(--faint);font-style:italic}
+
+/* frequency tag on the Copy Fob / Copy Card headings */
+.h1-tag{font-size:12px;font-weight:700;letter-spacing:.5px;vertical-align:middle;
+  color:var(--accent);border:1px solid var(--accent);border-radius:6px;padding:2px 7px;margin-left:8px}
